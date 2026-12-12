@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { createOutlineEffect } from './materials.js';
 import { createTerrain, createWater, getTerrainHeight, getRoadX, getLakeDistance } from './terrain.js';
-import { createEnvironment, createLighting, createSky, createClouds } from './environment.js';
+import { createEnvironment, createLighting, createSky, createClouds, envData } from './environment.js';
 import { createVehicle } from './vehicle.js';
 import { FollowCamera } from './camera.js';
+import { createBirds, updateBirds } from './birds.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -44,6 +45,8 @@ function findFlatRoadSpot() {
 }
 
 const spot = findFlatRoadSpot();
+envData.start = spot;
+const birds = createBirds(scene, envData);
 const car = createVehicle(scene, spot);
 const followCam = new FollowCamera(camera, canvas);
 followCam.update(0.016, car);
@@ -54,7 +57,7 @@ const debugEl = document.getElementById('debug');
 const debug = location.hash === '#debug';
 if (debug) {
   debugEl.hidden = false;
-  window.game = { car, camera, followCam };
+  window.game = { car, camera, followCam, birds };
 }
 
 window.addEventListener('resize', () => {
@@ -72,6 +75,7 @@ function animate() {
   const t = clock.elapsedTime;
 
   car.update(dt);
+  updateBirds(dt, t, car.position, car.state.speed);
   followCam.update(dt, car);
 
   // a napfeny arnyekterkepe az autot koveti
@@ -88,8 +92,17 @@ function animate() {
     speedEl.textContent = Math.round(car.speedKmh);
     if (debug) {
       const s = car.state;
+      let nearest = null, minD = Infinity;
+      const counts = { idle: 0, fleeing: 0, circling: 0 };
+      for (const b of birds) {
+        counts[b.state] = (counts[b.state] || 0) + 1;
+        const d = Math.hypot(b.x - s.x, b.z - s.z);
+        if (d < minD) { minD = d; nearest = b; }
+      }
       debugEl.textContent = `x=${s.x.toFixed(1)} z=${s.z.toFixed(1)} v=${s.speed.toFixed(2)} ` +
-        `groundErr=${s.groundError.toFixed(3)} pitch=${s.pitch.toFixed(3)} roll=${s.roll.toFixed(3)}`;
+        `groundErr=${s.groundError.toFixed(3)} | birds=${birds.length} ` +
+        `(idle:${counts.idle} flee:${counts.fleeing} circ:${counts.circling}) ` +
+        `near=${nearest ? `${nearest.speciesId}@${minD.toFixed(1)}m` : '-'}`;
     }
   }
   effect.render(scene, camera);

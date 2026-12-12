@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createToonMaterial, PALETTE } from './materials.js';
 import {
   getTerrainHeight, getTerrainNormal, getRoadDistance, getLakeDistance,
-  TERRAIN_SIZE, WATER_LEVEL,
+  TERRAIN_SIZE, WATER_LEVEL, LAKE_CENTER,
 } from './terrain.js';
 
 export const HORIZON_COLOR = 0xf6dcc0;
@@ -60,9 +60,20 @@ function buildBushGeometry() {
 /** Körös ütközők a fákhoz és sziklákhoz: { x, z, radius }. */
 export const colliders = [];
 
+/**
+ * Tereptárgyak pozíciói a madarakhoz (és később más rendszerekhez).
+ * trees: lombhullató, pines: fenyő, bushes: bokor, rocks: szikla ({ x, y, z, s | top, radius }).
+ */
+export const envData = {
+  trees: [], pines: [], bushes: [], rocks: [],
+  lake: { x: LAKE_CENTER.x, z: LAKE_CENTER.z, radius: 30, waterLevel: WATER_LEVEL },
+  start: { x: 0, z: 0 },
+};
+
 /** Tereptárgyak (InstancedMesh) szórása a terepen. */
 export function createEnvironment() {
   colliders.length = 0;
+  envData.trees.length = envData.pines.length = envData.bushes.length = envData.rocks.length = 0;
   const group = new THREE.Group();
   const rand = mulberry32(1337);
   const half = TERRAIN_SIZE / 2 - 6;
@@ -129,11 +140,19 @@ export function createEnvironment() {
         color.copy(rockCols[Math.floor(rand() * rockCols.length)]);
         mesh.setColorAt(i, color);
         colliders.push({ x: it.x, z: it.z, radius: Math.max(sc.x, sc.z) * 0.95 });
+        envData.rocks.push({ x: it.x, y: it.y, z: it.z, radius: Math.max(sc.x, sc.z), top: it.y + sc.y * 1.0 });
       } else {
         sc.setScalar(it.s);
         pos.set(it.x, it.y - 0.1, it.z);
-        if (kind === 'pine') colliders.push({ x: it.x, z: it.z, radius: 0.6 * it.s });
-        else if (kind === 'tree') colliders.push({ x: it.x, z: it.z, radius: 0.7 * it.s });
+        if (kind === 'pine') {
+          colliders.push({ x: it.x, z: it.z, radius: 0.6 * it.s });
+          envData.pines.push({ x: it.x, y: it.y, z: it.z, s: it.s });
+        } else if (kind === 'tree') {
+          colliders.push({ x: it.x, z: it.z, radius: 0.7 * it.s });
+          envData.trees.push({ x: it.x, y: it.y, z: it.z, s: it.s });
+        } else if (kind === 'bush') {
+          envData.bushes.push({ x: it.x, y: it.y, z: it.z, s: it.s });
+        }
       }
       m.compose(pos, it.q, sc);
       mesh.setMatrixAt(i, m);
