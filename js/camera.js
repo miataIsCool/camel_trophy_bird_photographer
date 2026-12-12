@@ -13,11 +13,12 @@ export class FollowCamera {
     this.idle = 0;
     this.dragging = false;
     this.lookAt = new THREE.Vector3();
+    this.enabled = true;
     this.initialized = false;
 
     domElement.addEventListener('contextmenu', (e) => e.preventDefault());
     domElement.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (!this.enabled || e.button !== 0) return;
       this.dragging = true;
       domElement.setPointerCapture(e.pointerId);
     });
@@ -26,12 +27,13 @@ export class FollowCamera {
       if (domElement.hasPointerCapture(e.pointerId)) domElement.releasePointerCapture(e.pointerId);
     });
     domElement.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
+      if (!this.enabled || !this.dragging) return;
       this.offsetYaw = wrapAngle(this.offsetYaw - e.movementX * 0.005);
       this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * 0.004, 0.05, 1.2);
       this.idle = 0;
     });
     domElement.addEventListener('wheel', (e) => {
+      if (!this.enabled) return;
       e.preventDefault();
       this.distance = THREE.MathUtils.clamp(this.distance + Math.sign(e.deltaY) * 0.8, 6, 16);
     }, { passive: false });

@@ -13,6 +13,8 @@ html, body {
   width: 100%;
   height: 100%;
 }
+
+/* Fő HUD (bal alsó sarok) */
 #hud {
   position: fixed;
   left: 14px;
@@ -27,10 +29,198 @@ html, body {
   transform: rotate(-1deg);
   pointer-events: none;
   user-select: none;
+  z-index: 10;
+}
+#hud .hud-top {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
 }
 #hud .speed { font-size: 28px; font-weight: bold; line-height: 1; }
 #hud .speed small { font-size: 13px; font-weight: normal; }
+#hud .bird-tally {
+  font-size: 14px;
+  font-weight: bold;
+  padding: 2px 8px;
+  background: #e8d5ab;
+  border: 1.5px solid #2b2119;
+  border-radius: 4px;
+}
 #hud .controls { margin-top: 5px; font-size: 12px; letter-spacing: 0.02em; }
+
+/* Kereső (Viewfinder) */
+#viewfinder {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 20;
+  font-family: Georgia, "Times New Roman", serif;
+}
+#viewfinder[hidden] { display: none; }
+
+.vf-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 48%, rgba(20, 16, 12, 0.56) 100%);
+}
+.vf-frame {
+  position: absolute;
+  inset: 22px;
+}
+.vf-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-color: #f4e7c8;
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 1px #1c1612) drop-shadow(1px 1px 0 #1c1612);
+}
+.vf-corner.tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; }
+.vf-corner.tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; }
+.vf-corner.bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; }
+.vf-corner.br { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; }
+
+#vf-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 84px;
+  transform: translate(-50%, -50%);
+  transition: transform 0.14s ease;
+}
+#vf-reticle .rt {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(244, 231, 200, 0.92);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 1px #1c1612);
+  transition: border-color 0.12s ease;
+}
+#vf-reticle .rt.tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; }
+#vf-reticle .rt.tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; }
+#vf-reticle .rt.bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; }
+#vf-reticle .rt.br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; }
+#vf-reticle .rt-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(244, 231, 200, 0.92);
+  border: 1.5px solid #1c1612;
+  transition: background 0.12s ease;
+}
+#vf-reticle.locked {
+  transform: translate(-50%, -50%) scale(0.9);
+}
+#vf-reticle.locked .rt {
+  border-color: #9be04a;
+}
+#vf-reticle.locked .rt-dot {
+  background: #f5d842;
+}
+
+.vf-top {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#vf-zoom, #vf-target {
+  padding: 4px 11px;
+  background: rgba(244, 231, 200, 0.92);
+  border: 2px solid #2b2119;
+  border-radius: 3px 5px 4px 6px;
+  box-shadow: 2px 2px 0 rgba(28, 22, 18, 0.75);
+  color: #2b2119;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+}
+#vf-target:empty { display: none; }
+
+.vf-bottom {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 13px;
+  background: rgba(244, 231, 200, 0.9);
+  border: 2px solid #2b2119;
+  border-radius: 4px 6px 3px 5px;
+  box-shadow: 2px 2px 0 rgba(28, 22, 18, 0.75);
+  color: #2b2119;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* Zárvillanás */
+#shutter-flash {
+  position: fixed;
+  inset: 0;
+  background: #fffcf0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+#shutter-flash.flash {
+  animation: shutter-flash-anim 0.24s ease-out;
+}
+@keyframes shutter-flash-anim {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+/* Polaroid előnézet (jobb alsó sarok) */
+#photo-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 210px;
+  padding: 9px 9px 11px;
+  background: #f9f0d9;
+  border: 2px solid #2b2119;
+  border-radius: 3px 5px 4px 6px;
+  box-shadow: 4px 4px 0 rgba(28, 22, 18, 0.78);
+  transform: rotate(1.5deg);
+  pointer-events: none;
+  user-select: none;
+  z-index: 25;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #2b2119;
+}
+#photo-toast[hidden] { display: none; }
+.polaroid-img-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #231d17;
+  border: 1.5px solid #2b2119;
+  overflow: hidden;
+}
+#toast-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#toast-caption {
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: bold;
+  text-align: center;
+  line-height: 1.25;
+}
+
 #debug {
   position: fixed;
   right: 10px;
@@ -38,4 +228,5 @@ html, body {
   font: 12px monospace;
   background: rgba(255, 255, 255, 0.85);
   padding: 4px 8px;
+  z-index: 40;
 }

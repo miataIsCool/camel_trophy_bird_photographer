@@ -223,6 +223,8 @@ export function createVehicle(scene, start) {
   }
   scene.add(root);
 
+  let controlsEnabled = true;
+
   const state = {
     x: start.x, z: start.z, heading: start.heading,
     speed: 0, steer: 0, yawRate: 0,
@@ -274,15 +276,20 @@ export function createVehicle(scene, start) {
     let braking = false;
 
     // --- Gaz / fek / tolatas ---
-    if (input.throttle) {
+    const thr = controlsEnabled ? input.throttle : 0;
+    const brk = controlsEnabled ? input.brake : 0;
+    const steerIn = controlsEnabled ? input.steer : 0;
+    const hb = controlsEnabled ? input.handbrake : false;
+
+    if (thr) {
       if (v < -0.3) { acc += 15; braking = true; }
       else acc += 8.0 * Math.max(0, 1 - v / MAX_FWD);
     }
-    if (input.brake) {
+    if (brk) {
       if (v > 0.3) { acc -= 15; braking = true; }
       else acc -= 4.5 * Math.max(0, 1 + v / MAX_REV);
     }
-    const driving = input.throttle || input.brake;
+    const driving = thr || brk;
 
     // --- Gordulesi es kozegellenallas ---
     const onRoad = getRoadDistance(state.x, state.z) < 4.5;
@@ -291,16 +298,21 @@ export function createVehicle(scene, start) {
     const wet = h0 < WATER_LEVEL + 0.15 ? 4.5 : 0;
     const resist = roll + wet + 0.004 * v * Math.abs(v);
     // Lejtes: emelkedon lassit, lejton gyorsit
-    const grade = -G * 0.55 * slope;
+    const grade = !controlsEnabled && Math.abs(v) < 0.2 ? 0 : -G * 0.55 * slope;
 
-    if (input.handbrake) {
+    if (hb) {
       braking = Math.abs(v) > 0.3;
       const d = 18 * dt;
+      v = Math.abs(v) <= d ? 0 : v - Math.sign(v) * d;
+    } else if (!controlsEnabled) {
+      // Fotozas modban lagyan fekezzen meg allasig
+      braking = Math.abs(v) > 0.25;
+      const d = 9 * dt;
       v = Math.abs(v) <= d ? 0 : v - Math.sign(v) * d;
     }
 
     // statikus surlodas
-    if (!driving && !input.handbrake && Math.abs(v) < 0.6 && Math.abs(grade) < 1.6) {
+    if (!driving && !hb && Math.abs(v) < 0.6 && Math.abs(grade) < 1.6) {
       v *= Math.exp(-6 * dt);
       if (Math.abs(v) < 0.05) v = 0;
     } else {
@@ -314,7 +326,7 @@ export function createVehicle(scene, start) {
 
     // --- Kormanyzas: sebessegfuggo szog, allo helyzetben nincs elfordulas ---
     const steerMax = 0.6 - 0.42 * Math.min(1, Math.abs(v) / 18);
-    const target = input.steer * steerMax;
+    const target = steerIn * steerMax;
     const rate = Math.abs(target) > Math.abs(state.steer) ? 2.6 : 4.5;
     state.steer += (target - state.steer) * (1 - Math.exp(-rate * dt));
     let yawRate = (v * Math.tan(state.steer)) / WHEELBASE;
@@ -419,6 +431,7 @@ export function createVehicle(scene, start) {
 
   return {
     root, chassisGroup, state, update,
+    setControlsEnabled(enabled) { controlsEnabled = Boolean(enabled); },
     get speedKmh() { return Math.abs(state.speed) * 3.6; },
     get position() { return root.position; },
     get heading() { return state.heading; },

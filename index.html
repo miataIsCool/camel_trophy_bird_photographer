@@ -16,10 +16,46 @@
 </head>
 <body>
   <canvas id="game"></canvas>
+
   <div id="hud">
-    <div class="speed"><span id="speed">0</span> <small>km/h</small></div>
-    <div class="controls">WASD: Vezetés | Space: Fék | Egér: Kamera</div>
+    <div class="hud-top">
+      <div class="speed"><span id="speed">0</span> <small>km/h</small></div>
+      <div class="bird-tally">Madarak: <span id="bird-count">0</span> / 6</div>
+    </div>
+    <div class="controls">WASD: Vezetés | Space: Fék | Egér: Kamera | C / Jobb klikk: Fotó</div>
   </div>
+
+  <div id="viewfinder" hidden>
+    <div class="vf-vignette"></div>
+    <div class="vf-frame">
+      <span class="vf-corner tl"></span>
+      <span class="vf-corner tr"></span>
+      <span class="vf-corner bl"></span>
+      <span class="vf-corner br"></span>
+    </div>
+    <div id="vf-reticle">
+      <span class="rt tl"></span>
+      <span class="rt tr"></span>
+      <span class="rt bl"></span>
+      <span class="rt br"></span>
+      <span class="rt-dot"></span>
+    </div>
+    <div class="vf-top">
+      <span id="vf-zoom">ZOOM: 1.0x</span>
+      <span id="vf-target"></span>
+    </div>
+    <div class="vf-bottom">Bal klikk / Space: Fotó | Görgő / Q-E: Zoom | C / Esc: Kilépés</div>
+  </div>
+
+  <div id="shutter-flash"></div>
+
+  <div id="photo-toast" hidden>
+    <div class="polaroid-img-wrap">
+      <img id="toast-img" alt="Készült fotó">
+    </div>
+    <div id="toast-caption"></div>
+  </div>
+
   <div id="debug" hidden></div>
   <script type="module" src="js/main.js"></script>
 </body>

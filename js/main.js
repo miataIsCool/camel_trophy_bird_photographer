@@ -5,6 +5,7 @@ import { createEnvironment, createLighting, createSky, createClouds, envData } f
 import { createVehicle } from './vehicle.js';
 import { FollowCamera } from './camera.js';
 import { createBirds, updateBirds } from './birds.js';
+import { createPhotoMode } from './photoMode.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -21,8 +22,10 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 const { sun } = createLighting(scene);
 const sky = createSky();
 const clouds = createClouds();
+const terrain = createTerrain();
 const water = createWater();
-scene.add(sky, clouds, createTerrain(), water, createEnvironment());
+const envGroup = createEnvironment();
+scene.add(sky, clouds, terrain, water, envGroup);
 
 /** A foldut leglaposabb szakaszanak megkeresese. */
 function findFlatRoadSpot() {
@@ -50,6 +53,13 @@ const birds = createBirds(scene, envData);
 const car = createVehicle(scene, spot);
 const followCam = new FollowCamera(camera, canvas);
 followCam.update(0.016, car);
+const photoMode = createPhotoMode({
+  scene, camera, effect, canvas,
+  vehicle: car,
+  birds,
+  occluders: [terrain, envGroup],
+  followCam,
+});
 
 // HUD
 const speedEl = document.getElementById('speed');
@@ -57,7 +67,7 @@ const debugEl = document.getElementById('debug');
 const debug = location.hash === '#debug';
 if (debug) {
   debugEl.hidden = false;
-  window.game = { car, camera, followCam, birds };
+  window.game = { car, camera, followCam, birds, photoMode };
 }
 
 window.addEventListener('resize', () => {
@@ -76,7 +86,11 @@ function animate() {
 
   car.update(dt);
   updateBirds(dt, t, car.position, car.state.speed);
-  followCam.update(dt, car);
+  if (photoMode.active) photoMode.update(dt);
+  else {
+    photoMode.update(dt);
+    followCam.update(dt, car);
+  }
 
   // a napfeny arnyekterkepe az autot koveti
   sun.target.position.copy(car.position);
@@ -106,5 +120,6 @@ function animate() {
     }
   }
   effect.render(scene, camera);
+  photoMode.captureIfPending();
 }
 animate();
