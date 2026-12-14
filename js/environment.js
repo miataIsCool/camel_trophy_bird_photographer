@@ -76,7 +76,7 @@ export function createEnvironment() {
   envData.trees.length = envData.pines.length = envData.bushes.length = envData.rocks.length = 0;
   const group = new THREE.Group();
   const rand = mulberry32(1337);
-  const half = TERRAIN_SIZE / 2 - 6;
+  const half = TERRAIN_SIZE / 2 - 14;
 
   const vegMat = createToonMaterial({ color: 0xffffff, vertexColors: true });
   const rockMat = createToonMaterial({ color: 0xffffff });
@@ -100,7 +100,7 @@ export function createEnvironment() {
       if (getRoadDistance(x, z) < minRoad) continue;
       if (getLakeDistance(x, z) < 20) { /* tó és part közelében külön ellenőrzés */ }
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + minAboveWater) continue;
+      if (y < WATER_LEVEL + minAboveWater || y > 16) continue;
       getTerrainNormal(x, z, normal);
       if (normal.y < minNy) continue;
       if (tooClose(x, z, radius)) continue;
@@ -181,7 +181,7 @@ export function createLighting(scene) {
   const hemi = new THREE.HemisphereLight(0xbfe3ff, 0xc9a070, 1.1);
   scene.add(hemi);
 
-  scene.fog = new THREE.Fog(HORIZON_COLOR, 90, 340);
+  scene.fog = new THREE.Fog(HORIZON_COLOR, 110, 390);
   scene.background = new THREE.Color(HORIZON_COLOR);
   return { sun, hemi };
 }

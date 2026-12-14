@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { STORAGE_KEY, getBirdAlbum, saveBirdPhoto } from './album.js';
 
-export const STORAGE_KEY = 'camelTrophyBirdAlbum';
+export { STORAGE_KEY, getBirdAlbum };
 
 const FOV_MIN = 14; // 4.0x
 const FOV_MAX = 55; // 1.0x
@@ -12,30 +13,12 @@ const SHOT_COOLDOWN = 0.8;
 const SNAP_W = 640;
 const SNAP_H = 400;
 
-export function getBirdAlbum() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveBirdAlbum(album) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(album));
-  } catch {
-    // Ha a böngésző tárhelye megtelt, ne omoljon össze a játék
-  }
-}
-
 function zoomToFov(z) {
   const t = (z - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN);
   return THREE.MathUtils.lerp(FOV_MAX, FOV_MIN, t);
 }
 
-export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds, occluders, followCam }) {
+export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds, occluders, followCam, onCapture }) {
   const viewfinderEl = document.getElementById('viewfinder');
   const reticleEl = document.getElementById('vf-reticle');
   const zoomEl = document.getElementById('vf-zoom');
@@ -64,6 +47,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   const _roofLocal = new THREE.Vector3(0, 2.9, 0.35);
 
   let active = false;
+  let paused = false;
   let camYaw = 0;
   let camPitch = 0;
   let zoom = ZOOM_MIN;
@@ -146,6 +130,22 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
     targetEl.textContent = '';
     hudEl.hidden = false;
     releaseLock();
+  }
+
+  function setPaused(value) {
+    paused = Boolean(value);
+    dragging = false;
+    pendingCapture = false;
+    keys.clear();
+    if (paused) {
+      releaseLock();
+      if (active) viewfinderEl.hidden = true;
+    } else if (active) {
+      viewfinderEl.hidden = false;
+      hudEl.hidden = true;
+      followCam.enabled = false;
+      vehicle.setControlsEnabled(false);
+    }
   }
 
   function toggle() {
@@ -247,21 +247,14 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
     let caption = 'Nem látszik madár a képen';
     if (hit) {
       const { bird, distance } = hit;
-      const album = getBirdAlbum();
-      const existed = Boolean(album[bird.speciesId]);
-      album[bird.speciesId] = {
-        speciesId: bird.speciesId,
-        photoDataUrl,
-        distance: Math.round(distance * 10) / 10,
-        capturedAt: new Date().toISOString(),
-      };
-      saveBirdAlbum(album);
+      const { existed } = saveBirdPhoto(bird.speciesId, photoDataUrl, distance);
       refreshBirdCount();
       caption = existed
         ? `Új fotó mentve: ${bird.species.name}`
         : `Új faj lefotózva: ${bird.species.name}`;
     }
 
+    if (onCapture) onCapture(hit, photoDataUrl);
     showToast(photoDataUrl, caption);
     return { photoDataUrl, hit, caption };
   }
@@ -282,6 +275,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   });
 
   window.addEventListener('keydown', (e) => {
+    if (paused) return;
     if (e.code === 'KeyC' && !e.repeat) {
       e.preventDefault();
       toggle();
@@ -314,6 +308,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (paused) return;
     if (e.button === 2) {
       e.preventDefault();
       toggle();
@@ -333,7 +328,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (!active) return;
+    if (paused || !active) return;
     const locked = document.pointerLockElement === canvas;
     if (!locked && !dragging) return;
 
@@ -349,7 +344,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   });
 
   window.addEventListener('pointerup', (e) => {
-    if (!active || e.button !== 0) return;
+    if (paused || !active || e.button !== 0) return;
     if (dragging) {
       dragging = false;
       if (dragDistance < 6) triggerShutter();
@@ -357,7 +352,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
   });
 
   canvas.addEventListener('wheel', (e) => {
-    if (!active) return;
+    if (paused || !active) return;
     e.preventDefault();
     targetZoom = THREE.MathUtils.clamp(targetZoom - Math.sign(e.deltaY) * 0.35, ZOOM_MIN, ZOOM_MAX);
   }, { passive: false });
@@ -372,7 +367,7 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
       if (toastTimer === 0) toastEl.hidden = true;
     }
 
-    if (!active) return;
+    if (!active || paused) return;
 
     // Q / E billentyűs zoom
     const zoomDir = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
@@ -407,10 +402,12 @@ export function createPhotoMode({ scene, camera, effect, canvas, vehicle, birds,
 
   return {
     get active() { return active; },
+    get paused() { return paused; },
     get zoom() { return zoom; },
     enter,
     exit,
     toggle,
+    setPaused,
     triggerShutter,
     detectAimedBird,
     captureIfPending,

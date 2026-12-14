@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createToonMaterial } from './materials.js';
 import {
-  getTerrainHeight, getTerrainNormal, getRoadDistance, TERRAIN_SIZE, WATER_LEVEL,
+  getTerrainHeight, getTerrainNormal, getRoadDistance, TERRAIN_SIZE, WATER_LEVEL, LAKE_CENTER,
 } from './terrain.js';
 import { colliders } from './environment.js';
 
@@ -189,15 +189,20 @@ function createInput() {
 // ---------------------------------------------------------------------------
 // Jarmu + fizika
 // ---------------------------------------------------------------------------
-const LIMIT = TERRAIN_SIZE / 2 - 6;
+const LIMIT = TERRAIN_SIZE / 2 - 8;
 const MAX_FWD = 22;
 const MAX_REV = 7;
 const G = 9.81;
 const DEEP_WATER = WATER_LEVEL - 0.55;
 
 const _n = new THREE.Vector3();
+const _wn = new THREE.Vector3();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _q = new THREE.Quaternion();
+
+function isWaterArea(x, z) {
+  return Math.abs(x - LAKE_CENTER.x) <= 50 && Math.abs(z - LAKE_CENTER.z) <= 50;
+}
 
 export function createVehicle(scene, start) {
   const input = createInput();
@@ -240,12 +245,58 @@ export function createVehicle(scene, start) {
     return getTerrainHeight(wx, wz);
   }
 
-  function blocked(nx, nz) {
-    const s = Math.sin(state.heading), c = Math.cos(state.heading);
-    for (const d of [-1.6, 0, 1.6]) {
-      if (getTerrainHeight(nx + s * d, nz + c * d) < DEEP_WATER) return true;
+  function resolveMountainWall(nx, nz, fx, fz, v, dt) {
+    if (Math.max(Math.abs(nx), Math.abs(nz)) < 118) return { nx, nz, v };
+    for (let pass = 0; pass < 3; pass++) {
+      getTerrainNormal(nx, nz, _wn);
+      const h = getTerrainHeight(nx, nz);
+      // Ha meredek sziklafalra vagy tul magasra ert a hegyperemen, tolja vissza a volgy fele
+      if (_wn.y >= 0.72 && h <= 15.5) break;
+      let ux = _wn.x, uz = _wn.z;
+      let len = Math.hypot(ux, uz);
+      if (len < 0.05) {
+        ux = -nx; uz = -nz;
+        len = Math.hypot(ux, uz) || 1;
+      }
+      ux /= len; uz /= len;
+      nx += ux * 0.35;
+      nz += uz * 0.35;
+      const into = -(ux * fx + uz * fz) * v;
+      if (into > 0) v -= into * Math.min(0.85, 10 * dt);
     }
-    return false;
+    return { nx, nz, v };
+  }
+
+  function resolveDeepWater(nx, nz, fx, fz, v, dt) {
+    const s = Math.sin(state.heading), c = Math.cos(state.heading);
+    for (let pass = 0; pass < 3; pass++) {
+      let pushed = false;
+      for (const d of [-1.6, 0, 1.6]) {
+        const px = nx + s * d, pz = nz + c * d;
+        if (!isWaterArea(px, pz)) continue;
+        const h = getTerrainHeight(px, pz);
+        if (h >= DEEP_WATER) continue;
+
+        getTerrainNormal(px, pz, _wn);
+        let ux = _wn.x, uz = _wn.z;
+        let len = Math.hypot(ux, uz);
+        if (len < 0.02) {
+          ux = px - LAKE_CENTER.x;
+          uz = pz - LAKE_CENTER.z;
+          len = Math.hypot(ux, uz) || 1;
+        }
+        ux /= len; uz /= len;
+
+        const push = Math.min(0.9, Math.max(0.15, (DEEP_WATER - h) * 1.4));
+        nx += ux * push;
+        nz += uz * push;
+        const into = -(ux * fx + uz * fz) * v;
+        if (into > 0) v -= into * Math.min(0.85, 10 * dt);
+        pushed = true;
+      }
+      if (!pushed) break;
+    }
+    return { nx, nz, v };
   }
 
   function applyOrientation(dt, snap) {
@@ -282,12 +333,12 @@ export function createVehicle(scene, start) {
     const hb = controlsEnabled ? input.handbrake : false;
 
     if (thr) {
-      if (v < -0.3) { acc += 15; braking = true; }
-      else acc += 8.0 * Math.max(0, 1 - v / MAX_FWD);
+      if (v < -0.3) { acc += 16; braking = true; }
+      else acc += 10.5 * Math.max(0, 1 - v / MAX_FWD);
     }
     if (brk) {
-      if (v > 0.3) { acc -= 15; braking = true; }
-      else acc -= 4.5 * Math.max(0, 1 + v / MAX_REV);
+      if (v > 0.3) { acc -= 16; braking = true; }
+      else acc -= 7.5 * Math.max(0, 1 + v / MAX_REV);
     }
     const driving = thr || brk;
 
@@ -295,10 +346,12 @@ export function createVehicle(scene, start) {
     const onRoad = getRoadDistance(state.x, state.z) < 4.5;
     const roll = onRoad ? 0.55 : 1.3;
     const h0 = getTerrainHeight(state.x, state.z);
-    const wet = h0 < WATER_LEVEL + 0.15 ? 4.5 : 0;
+    const wet = isWaterArea(state.x, state.z) && h0 < WATER_LEVEL + 0.15 ? 4.5 : 0;
     const resist = roll + wet + 0.004 * v * Math.abs(v);
     // Lejtes: emelkedon lassit, lejton gyorsit
-    const grade = !controlsEnabled && Math.abs(v) < 0.2 ? 0 : -G * 0.55 * slope;
+    const grade = !controlsEnabled && Math.abs(v) < 0.2
+      ? 0
+      : THREE.MathUtils.clamp(-G * 0.55 * slope, -5.5, 5.5);
 
     if (hb) {
       braking = Math.abs(v) > 0.3;
@@ -339,29 +392,11 @@ export function createVehicle(scene, start) {
     let nx = state.x + fx * v * dt;
     let nz = state.z + fz * v * dt;
 
-    if (blocked(nx, nz)) {
-      nx = state.x; nz = state.z;
-      v *= Math.exp(-8 * dt);
-      if (Math.abs(v) < 0.3) v = 0;
-    }
-
-    // palya szele: lagy megallitas
-    for (const axis of ['x', 'z']) {
-      const val = axis === 'x' ? nx : nz;
-      if (Math.abs(val) > LIMIT) {
-        const clamped = Math.sign(val) * LIMIT;
-        if (axis === 'x') nx = clamped; else nz = clamped;
-        v *= Math.exp(-5 * dt);
-      } else if (Math.abs(val) > LIMIT - 8) {
-        v *= Math.exp(-0.4 * dt);
-      }
-    }
-
     // kor-kor utkozes a fakkal es sziklakkal (3 kor az auto hossza menten)
     const sh = Math.sin(state.heading), ch = Math.cos(state.heading);
-    for (const off of [-1.5, 0, 1.5]) {
-      const radius = 1.0;
-      for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
+      for (const off of [-1.5, 0, 1.5]) {
+        const radius = 0.95;
         const cx = nx + sh * off, cz = nz + ch * off;
         for (let i = 0; i < colliders.length; i++) {
           const c = colliders[i];
@@ -374,12 +409,23 @@ export function createVehicle(scene, start) {
           const px = dx / d, pz = dz / d;
           nx += px * (rr - d);
           nz += pz * (rr - d);
-          // a normalis iranyu sebesseg elvesztese, elcsuszas az erintoleges marad
-          const into = -(px * fx + pz * fz) * Math.sign(v || 1);
-          if (into > 0) v *= 1 - Math.min(0.9, into * 1.4) * Math.min(1, 12 * dt);
+          // csak akkor fekezzen, ha a sebesseg az akadaly fele mutat
+          const intoSpeed = -(px * fx + pz * fz) * v;
+          if (intoSpeed > 0) v -= intoSpeed * Math.min(0.65, 8 * dt);
         }
       }
     }
+
+    // mely viz (csak a to teruleten): lagy kiszoritas a part fele, elakadas nelkul
+    ({ nx, nz, v } = resolveDeepWater(nx, nz, fx, fz, v, dt));
+    // korbevevo hegykoszoru: meredek falon nem tud felmaszni, lefele csuszik
+    ({ nx, nz, v } = resolveMountainWall(nx, nz, fx, fz, v, dt));
+
+    // palya szele: lagy megallitas csak kifele haladaskor
+    if (nx > LIMIT) { nx = LIMIT; if (fx * v > 0) v *= Math.exp(-6 * dt); }
+    else if (nx < -LIMIT) { nx = -LIMIT; if (fx * v < 0) v *= Math.exp(-6 * dt); }
+    if (nz > LIMIT) { nz = LIMIT; if (fz * v > 0) v *= Math.exp(-6 * dt); }
+    else if (nz < -LIMIT) { nz = -LIMIT; if (fz * v < 0) v *= Math.exp(-6 * dt); }
 
     state.x = nx; state.z = nz;
     state.speed = v;

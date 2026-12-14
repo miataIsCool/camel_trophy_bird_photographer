@@ -39,12 +39,21 @@ html, body {
 #hud .speed { font-size: 28px; font-weight: bold; line-height: 1; }
 #hud .speed small { font-size: 13px; font-weight: normal; }
 #hud .bird-tally {
+  font-family: inherit;
   font-size: 14px;
   font-weight: bold;
-  padding: 2px 8px;
+  color: #2b2119;
+  padding: 2px 9px;
   background: #e8d5ab;
   border: 1.5px solid #2b2119;
   border-radius: 4px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+#hud .bird-tally:hover {
+  background: #dfd09e;
+  transform: translateY(-1px);
 }
 #hud .controls { margin-top: 5px; font-size: 12px; letter-spacing: 0.02em; }
 
@@ -229,4 +238,288 @@ html, body {
   background: rgba(255, 255, 255, 0.85);
   padding: 4px 8px;
   z-index: 40;
+}
+
+/* Terepnapló stílusú Madáralbum */
+#bird-album {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 15, 10, 0.74);
+  font-family: Georgia, "Times New Roman", serif;
+  color: #2b2118;
+}
+#bird-album[hidden] { display: none; }
+
+.journal-book {
+  width: min(980px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #f4ecd8;
+  border: 3px solid #2b2118;
+  border-radius: 5px 10px 6px 12px;
+  box-shadow:
+    inset 0 0 42px rgba(118, 86, 46, 0.22),
+    8px 8px 0 rgba(20, 15, 10, 0.72);
+  padding: 12px;
+  box-sizing: border-box;
+}
+.journal-inner {
+  border: 1.5px dashed rgba(43, 33, 24, 0.45);
+  border-radius: 4px 8px 5px 8px;
+  padding: 18px 22px 16px;
+}
+
+.journal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #2b2118;
+}
+.journal-header h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  color: #2b2118;
+}
+.journal-progress {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #5a432d;
+}
+
+.journal-btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  color: #2b2118;
+  background: #eadab8;
+  border: 2px solid #2b2118;
+  border-radius: 3px 6px 4px 5px;
+  padding: 6px 12px;
+  box-shadow: 2px 2px 0 #2b2118;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.journal-btn:hover { background: #e0cb9f; }
+.journal-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #2b2118; }
+.journal-btn.subtle {
+  background: transparent;
+  border-color: rgba(43, 33, 24, 0.55);
+  box-shadow: none;
+  color: #5c422c;
+  font-weight: normal;
+}
+.journal-btn.subtle:hover {
+  background: rgba(168, 60, 40, 0.1);
+  border-color: #8a2e1d;
+  color: #8a2e1d;
+}
+
+.complete-stamp {
+  margin: 14px 0 4px;
+  padding: 8px 14px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: #7d2918;
+  background: rgba(216, 163, 52, 0.18);
+  border: 2px solid #7d2918;
+  border-radius: 4px 7px 5px 6px;
+  transform: rotate(-0.4deg);
+}
+.complete-stamp[hidden] { display: none; }
+
+.journal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+@media (max-width: 860px) {
+  .journal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .journal-grid { grid-template-columns: 1fr; }
+}
+
+.journal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 13px;
+  background: #f9f3e3;
+  border: 1.5px solid #2b2118;
+  border-radius: 3px 6px 4px 7px;
+  box-shadow: 2px 3px 0 rgba(43, 33, 24, 0.35);
+}
+.journal-card.unknown {
+  background: #efe5ce;
+  border-style: dashed;
+}
+
+.stamp-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #9e2d1b;
+  background: rgba(249, 243, 227, 0.92);
+  border: 1.5px solid #9e2d1b;
+  border-radius: 2px;
+  transform: rotate(6deg);
+  pointer-events: none;
+}
+
+.photo-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 5px;
+  margin-bottom: 9px;
+  background: #fffaf0;
+  border: 1.5px solid #2b2118;
+  box-shadow: 2px 2px 0 rgba(43, 33, 24, 0.4);
+  transform: rotate(var(--tilt, 0deg));
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.photo-frame:hover {
+  transform: rotate(0deg) scale(1.015);
+}
+.photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 1px solid rgba(43, 33, 24, 0.4);
+}
+.photo-frame.missing {
+  background: #e6dac0;
+  cursor: default;
+  box-shadow: inset 0 0 14px rgba(43, 33, 24, 0.12);
+}
+.photo-frame.missing:hover { transform: none; }
+
+.corner-tape {
+  position: absolute;
+  width: 16px;
+  height: 7px;
+  background: rgba(212, 182, 118, 0.85);
+  border: 1px solid rgba(43, 33, 24, 0.35);
+  pointer-events: none;
+}
+.corner-tape.tl { top: -4px; left: -4px; transform: rotate(-32deg); }
+.corner-tape.br { bottom: -4px; right: -4px; transform: rotate(-32deg); }
+
+.bird-silhouette {
+  width: 68%;
+  height: 68%;
+  color: rgba(43, 33, 24, 0.32);
+  fill: currentColor;
+}
+.unknown-label {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: rgba(43, 33, 24, 0.62);
+}
+
+.card-title {
+  margin: 0 0 3px;
+  font-size: 16px;
+  color: #2b2118;
+}
+.card-meta {
+  font-size: 12px;
+  font-weight: bold;
+  color: #7d5324;
+  margin-bottom: 5px;
+}
+.card-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: #463626;
+}
+
+.journal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1.5px solid rgba(43, 33, 24, 0.35);
+}
+.journal-tip {
+  font-size: 12px;
+  color: #6b533b;
+  font-style: italic;
+}
+
+/* Lightbox (fotó nagyítás) */
+#album-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(16, 12, 8, 0.82);
+}
+#album-lightbox[hidden] { display: none; }
+
+.lightbox-card {
+  position: relative;
+  width: min(680px, 100%);
+  padding: 18px 20px 20px;
+  background: #f9f0d9;
+  border: 2.5px solid #2b2118;
+  border-radius: 4px 8px 5px 9px;
+  box-shadow: 6px 6px 0 rgba(16, 12, 8, 0.85);
+}
+.lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.lightbox-frame {
+  margin-top: 28px;
+  padding: 6px;
+  background: #fffaf0;
+  border: 1.5px solid #2b2118;
+}
+#lightbox-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 1px solid rgba(43, 33, 24, 0.45);
+}
+#lightbox-title {
+  margin: 12px 0 4px;
+  font-size: 20px;
+}
+.lightbox-fact {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #3d2e20;
 }

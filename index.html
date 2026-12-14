@@ -20,9 +20,11 @@
   <div id="hud">
     <div class="hud-top">
       <div class="speed"><span id="speed">0</span> <small>km/h</small></div>
-      <div class="bird-tally">Madarak: <span id="bird-count">0</span> / 6</div>
+      <button type="button" id="bird-tally-btn" class="bird-tally" title="Madárnapló megnyitása [B / Tab]">
+        Madarak: <span id="bird-count">0</span> / 6
+      </button>
     </div>
-    <div class="controls">WASD: Vezetés | Space: Fék | Egér: Kamera | C / Jobb klikk: Fotó</div>
+    <div class="controls">WASD: Vezetés | Space: Fék | Egér: Kamera | C: Fotó | B / Tab: Napló</div>
   </div>
 
   <div id="viewfinder" hidden>
@@ -54,6 +56,43 @@
       <img id="toast-img" alt="Készült fotó">
     </div>
     <div id="toast-caption"></div>
+  </div>
+
+  <div id="bird-album" hidden role="dialog" aria-modal="true" aria-labelledby="album-title">
+    <div class="journal-book">
+      <div class="journal-inner">
+        <header class="journal-header">
+          <div>
+            <h1 id="album-title">CAMEL TROPHY EXPEDÍCIÓ - MADÁRNAPLÓ</h1>
+            <div id="album-progress" class="journal-progress">Megfigyelt fajok: 0 / 6</div>
+          </div>
+          <button type="button" id="album-close" class="journal-btn">Bezárás [B]</button>
+        </header>
+
+        <div id="album-complete" class="complete-stamp" hidden>
+          Expedíció teljesítve: minden faj dokumentálva
+        </div>
+
+        <div id="album-grid" class="journal-grid"></div>
+
+        <footer class="journal-footer">
+          <button type="button" id="album-clear" class="journal-btn subtle">Napló törlése</button>
+          <span class="journal-tip">Kattints a fotókra a nagyításhoz</span>
+        </footer>
+      </div>
+    </div>
+
+    <div id="album-lightbox" hidden>
+      <div class="lightbox-card">
+        <button type="button" id="lightbox-close" class="journal-btn lightbox-close">Bezárás [Esc]</button>
+        <div class="lightbox-frame">
+          <img id="lightbox-img" alt="Kinagyított madárfotó">
+        </div>
+        <h2 id="lightbox-title"></h2>
+        <div id="lightbox-meta" class="card-meta"></div>
+        <p id="lightbox-fact" class="lightbox-fact"></p>
+      </div>
+    </div>
   </div>
 
   <div id="debug" hidden></div>

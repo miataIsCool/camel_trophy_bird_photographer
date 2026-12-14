@@ -6,6 +6,7 @@ import { createVehicle } from './vehicle.js';
 import { FollowCamera } from './camera.js';
 import { createBirds, updateBirds } from './birds.js';
 import { createPhotoMode } from './photoMode.js';
+import { createAlbum } from './album.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -53,13 +54,16 @@ const birds = createBirds(scene, envData);
 const car = createVehicle(scene, spot);
 const followCam = new FollowCamera(camera, canvas);
 followCam.update(0.016, car);
+let album = null;
 const photoMode = createPhotoMode({
   scene, camera, effect, canvas,
   vehicle: car,
   birds,
   occluders: [terrain, envGroup],
   followCam,
+  onCapture: () => { if (album) album.refresh(); },
 });
+album = createAlbum({ vehicle: car, followCam, photoMode });
 
 // HUD
 const speedEl = document.getElementById('speed');
@@ -67,7 +71,7 @@ const debugEl = document.getElementById('debug');
 const debug = location.hash === '#debug';
 if (debug) {
   debugEl.hidden = false;
-  window.game = { car, camera, followCam, birds, photoMode };
+  window.game = { car, camera, followCam, birds, photoMode, album };
 }
 
 window.addEventListener('resize', () => {

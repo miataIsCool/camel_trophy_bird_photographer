@@ -3,6 +3,8 @@ import { createToonMaterial, PALETTE } from './materials.js';
 
 export const TERRAIN_SIZE = 300;
 export const TERRAIN_SEGMENTS = 160;
+const MESH_SIZE = 520;
+const MESH_SEGMENTS = 200;
 export const WATER_LEVEL = -1.2;
 export const LAKE_CENTER = { x: -70, z: 55 };
 export const ROAD_HALF_WIDTH = 4;
@@ -65,9 +67,11 @@ function rawHeight(x, z) {
 export function getTerrainHeight(x, z) {
   let h = rawHeight(x, z);
 
-  // út: elsimított, alacsony frekvenciájú szint az út mentén
+  // út: elsimított, alacsony frekvenciájú szint az út mentén (a hegyperem előtt elfogy)
+  const edgeD = Math.max(Math.abs(x), Math.abs(z));
   const d = getRoadDistance(x, z);
-  const roadT = 1 - smoothstep(ROAD_HALF_WIDTH + 1, ROAD_HALF_WIDTH + 16, d);
+  const roadFade = 1 - smoothstep(118, 134, edgeD);
+  const roadT = (1 - smoothstep(ROAD_HALF_WIDTH + 1, ROAD_HALF_WIDTH + 16, d)) * roadFade;
   if (roadT > 0) {
     const roadH = fbm(getRoadX(z) * 0.012, z * 0.012, 2) * 10 + 3.5;
     h = mix(h, roadH, roadT);
@@ -77,6 +81,15 @@ export function getTerrainHeight(x, z) {
   const ld = getLakeDistance(x, z);
   const lakeT = 1 - smoothstep(14, 40, ld);
   if (lakeT > 0) h = mix(h, -4.2, lakeT);
+
+  // természetes, megmászhatatlan hegykoszorú a világ pereme körül
+  const warp = fbm(x * 0.014 + 11, z * 0.014 - 7, 2) * 12;
+  const rimT = smoothstep(124, 178, edgeD + warp);
+  if (rimT > 0) {
+    const ridge = 1 - Math.abs(fbm(x * 0.018 + 31, z * 0.018 + 19, 3));
+    const mountainH = 36 + ridge * 34;
+    h = mix(h, Math.max(h, mountainH), rimT);
+  }
 
   return h;
 }
@@ -90,7 +103,7 @@ export function getTerrainNormal(x, z, target = new THREE.Vector3()) {
 
 // ---------- Mesh ----------
 export function createTerrain() {
-  const geo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+  const geo = new THREE.PlaneGeometry(MESH_SIZE, MESH_SIZE, MESH_SEGMENTS, MESH_SEGMENTS);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -108,6 +121,7 @@ export function createTerrain() {
   const cSand = new THREE.Color(PALETTE.sand);
   const cRock = new THREE.Color(PALETTE.rock);
   const cRockB = new THREE.Color(PALETTE.rockBrown);
+  const cCream = new THREE.Color(PALETTE.cream);
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -119,17 +133,22 @@ export function createTerrain() {
     c.copy(cGrassB).lerp(cGrassA, smoothstep(0.3, 0.75, n));
     c.lerp(cOlive, smoothstep(2, 14, y) * 0.5);
 
-    // szikla a meredek lejtőkön
-    const rockT = smoothstep(0.86, 0.72, ny);
+    // szikla a meredek lejtőkön és a magas hegyoldalakon
+    const rockT = Math.max(smoothstep(0.86, 0.72, ny), smoothstep(18, 34, y) * 0.9);
     c.lerp(n > 0.5 ? cRock : cRockB, rockT);
+
+    // világosabb mészkő/csúcs tónus a magas hegycsúcsokon
+    c.lerp(cCream, smoothstep(34, 60, y) * 0.45);
 
     // a part menti sav is fu (nincs homokos terep), csak kicsit sotetebb, nedvesebb zold
     const wetT = 1 - smoothstep(WATER_LEVEL, WATER_LEVEL + 1.5, y);
     c.lerp(cGrassB, wetT * 0.6 * (1 - rockT));
 
-    // földút
+    // földút (a hegyperem előtt természetesen elfogy)
+    const edgeD = Math.max(Math.abs(x), Math.abs(z));
     const d = getRoadDistance(x, z);
-    const roadT = 1 - smoothstep(ROAD_HALF_WIDTH - 1, ROAD_HALF_WIDTH + 1.5, d);
+    const roadFade = 1 - smoothstep(116, 132, edgeD);
+    const roadT = (1 - smoothstep(ROAD_HALF_WIDTH - 1, ROAD_HALF_WIDTH + 1.5, d)) * roadFade;
     const roadCol = cDirt.clone().lerp(cDirtD, smoothstep(0.4, 0.8, n) * 0.6);
     c.lerp(roadCol, roadT);
 
